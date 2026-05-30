@@ -1,0 +1,49 @@
+[
+  {
+    "raw": "Mar 28 08:01:12 server01 sshd[1234]: Accepted password for admin from 192.168.1.10 port 22",
+    "is_suspicious": false
+  },
+  {
+    "raw": "Mar 28 08:05:34 server01 sshd[1235]: Failed password for root from 203.0.113.45 port 22",
+    "is_suspicious": true,
+    "expected_rule": "SSH_FAILED_LOGIN"
+  },
+  {
+    "raw": "Mar 28 08:05:38 server01 sshd[1235]: Failed password for root from 203.0.113.45 port 22",
+    "is_suspicious": true,
+    "expected_rule": "BRUTE_FORCE_DETECTED"
+  },
+  {
+    "raw": "Mar 28 09:02:15 server01 sudo[1620]: alice : TTY=pts/1 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/shadow",
+    "is_suspicious": true,
+    "expected_rule": "SENSITIVE_FILE_ACCESS"
+  },
+  {
+    "raw": "Mar 28 09:00:00 server01 sshd[1600]: Accepted publickey for deploy from 10.0.0.20 port 22",
+    "is_suspicious": false
+  },
+  {
+    "raw": "Mar 28 12:00:00 server01 sshd[2300]: Failed password for invalid user test from 1.2.3.4 port 22",
+    "is_suspicious": true,
+    "expected_rule": "INVALID_USER_LOGIN"
+  },
+  {
+    "raw": "Mar 28 22:00:00 server01 sshd[4000]: Accepted password for sysadmin from 192.168.1.1 port 22",
+    "is_suspicious": true,
+    "expected_rule": "AFTER_HOURS_LOGIN"
+  },
+  {
+    "raw": "Mar 29 02:30:00 server01 sudo[4300]: alice : TTY=pts/7 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/passwd",
+    "is_suspicious": true,
+    "expected_rule": "SENSITIVE_FILE_ACCESS"
+  },
+  {
+    "raw": "Mar 29 07:00:00 server01 sshd[4500]: Accepted password for john from 192.168.1.12 port 22",
+    "is_suspicious": false
+  },
+  {
+    "raw": "LOGIN_FAILED user=kali ip=192.168.43.50",
+    "is_suspicious": true,
+    "expected_rule": "SSH_FAILED_LOGIN"
+  }
+]

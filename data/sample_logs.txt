@@ -1,0 +1,100 @@
+Mar 28 08:01:12 server01 sshd[1234]: Accepted password for admin from 192.168.1.10 port 22
+Mar 28 08:05:34 server01 sshd[1235]: Failed password for root from 203.0.113.45 port 22
+Mar 28 08:05:35 server01 sshd[1235]: Failed password for root from 203.0.113.45 port 22
+Mar 28 08:05:36 server01 sshd[1235]: Failed password for root from 203.0.113.45 port 22
+Mar 28 08:05:37 server01 sshd[1235]: Failed password for root from 203.0.113.45 port 22
+Mar 28 08:05:38 server01 sshd[1235]: Failed password for root from 203.0.113.45 port 22
+Mar 28 08:10:22 server01 sudo[1400]: john : TTY=pts/0 ; PWD=/home/john ; USER=root ; COMMAND=/bin/bash
+Mar 28 08:15:44 server01 sshd[1450]: Accepted password for alice from 10.0.0.5 port 22
+Mar 28 08:20:11 server01 sshd[1500]: Failed password for invalid user hacker from 198.51.100.99 port 22
+Mar 28 09:00:00 server01 sshd[1600]: Accepted publickey for deploy from 10.0.0.20 port 22
+Mar 28 09:02:15 server01 sudo[1620]: alice : TTY=pts/1 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/shadow
+Mar 28 09:15:30 server01 sshd[1700]: Failed password for bob from 172.16.0.50 port 22
+Mar 28 09:16:00 server01 sshd[1701]: Failed password for bob from 172.16.0.50 port 22
+Mar 28 09:16:30 server01 sshd[1702]: Failed password for bob from 172.16.0.50 port 22
+Mar 28 10:00:00 server01 sshd[1800]: Accepted password for bob from 192.168.1.25 port 22
+Mar 28 10:05:00 server01 sudo[1900]: bob : TTY=pts/2 ; PWD=/home/bob ; USER=root ; COMMAND=/usr/bin/passwd root
+Mar 28 10:30:00 server01 sshd[2000]: Failed password for admin from 45.33.32.156 port 22
+Mar 28 10:30:01 server01 sshd[2001]: Failed password for admin from 45.33.32.156 port 22
+Mar 28 10:30:02 server01 sshd[2002]: Failed password for admin from 45.33.32.156 port 22
+Mar 28 10:30:03 server01 sshd[2003]: Failed password for admin from 45.33.32.156 port 22
+Mar 28 10:30:04 server01 sshd[2004]: Failed password for admin from 45.33.32.156 port 22
+Mar 28 10:30:05 server01 sshd[2005]: Failed password for admin from 45.33.32.156 port 22
+Mar 28 11:00:00 server01 sshd[2100]: Accepted password for sysadmin from 192.168.1.1 port 22
+Mar 28 11:05:00 server01 sudo[2200]: sysadmin : TTY=pts/3 ; PWD=/ ; USER=root ; COMMAND=/sbin/shutdown -r now
+Mar 28 12:00:00 server01 sshd[2300]: Failed password for invalid user test from 1.2.3.4 port 22
+Mar 28 12:30:00 server01 sshd[2400]: Accepted password for dev from 10.0.0.30 port 22
+Mar 28 13:00:00 server01 sshd[2500]: Failed password for root from 5.9.243.187 port 22
+Mar 28 13:00:01 server01 sshd[2501]: Failed password for root from 5.9.243.187 port 22
+Mar 28 13:00:02 server01 sshd[2502]: Failed password for root from 5.9.243.187 port 22
+Mar 28 13:45:00 server01 sshd[2600]: Accepted password for alice from 192.168.1.15 port 22
+Mar 28 14:00:00 server01 sudo[2700]: dev : TTY=pts/4 ; PWD=/var/www ; USER=root ; COMMAND=/bin/chown -R www-data /var/www
+Mar 28 14:30:00 server01 sshd[2800]: Failed password for invalid user oracle from 91.121.0.0 port 22
+Mar 28 15:00:00 server01 sshd[2900]: Accepted password for john from 192.168.1.12 port 22
+Mar 28 15:15:00 server01 sudo[3000]: john : TTY=pts/5 ; PWD=/etc/cron.d ; USER=root ; COMMAND=/bin/nano /etc/cron.d/backup
+Mar 28 16:00:00 server01 sshd[3100]: Failed password for root from 111.90.150.226 port 22
+Mar 28 16:00:01 server01 sshd[3101]: Failed password for root from 111.90.150.226 port 22
+Mar 28 16:45:00 server01 sshd[3200]: Accepted password for admin from 192.168.1.10 port 22
+Mar 28 17:00:00 server01 sudo[3300]: admin : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/apt-get update
+Mar 28 17:30:00 server01 sshd[3400]: Failed password for invalid user ftpuser from 185.220.101.1 port 22
+Mar 28 18:00:00 server01 sshd[3500]: Accepted password for alice from 10.0.0.5 port 22
+Mar 28 19:00:00 server01 sshd[3600]: Failed password for root from 45.55.44.33 port 22
+Mar 28 19:00:01 server01 sshd[3601]: Failed password for root from 45.55.44.33 port 22
+Mar 28 19:00:02 server01 sshd[3602]: Failed password for root from 45.55.44.33 port 22
+Mar 28 19:00:03 server01 sshd[3603]: Failed password for root from 45.55.44.33 port 22
+Mar 28 19:00:04 server01 sshd[3604]: Failed password for root from 45.55.44.33 port 22
+Mar 28 20:00:00 server01 sshd[3700]: Accepted password for deploy from 192.168.1.50 port 22
+Mar 28 20:15:00 server01 sudo[3800]: deploy : TTY=pts/6 ; PWD=/opt/app ; USER=root ; COMMAND=/bin/systemctl restart nginx
+Mar 28 21:00:00 server01 sshd[3900]: Failed password for invalid user admin from 94.102.49.190 port 22
+Mar 28 22:00:00 server01 sshd[4000]: Accepted password for sysadmin from 192.168.1.1 port 22
+Mar 29 00:01:00 server01 sshd[4100]: Failed password for root from 222.186.42.117 port 22
+Mar 29 00:01:01 server01 sshd[4101]: Failed password for root from 222.186.42.117 port 22
+Mar 29 00:01:02 server01 sshd[4102]: Failed password for root from 222.186.42.117 port 22
+Mar 29 00:01:03 server01 sshd[4103]: Failed password for root from 222.186.42.117 port 22
+Mar 29 00:01:04 server01 sshd[4104]: Failed password for root from 222.186.42.117 port 22
+Mar 29 00:01:05 server01 sshd[4105]: Failed password for root from 222.186.42.117 port 22
+Mar 29 00:01:06 server01 sshd[4106]: Failed password for root from 222.186.42.117 port 22
+Mar 29 01:00:00 server01 sshd[4200]: Accepted password for alice from 10.0.0.5 port 22
+Mar 29 02:30:00 server01 sudo[4300]: alice : TTY=pts/7 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/passwd
+Mar 29 06:00:00 server01 sshd[4400]: Failed password for invalid user backup from 36.110.228.254 port 22
+Mar 29 07:00:00 server01 sshd[4500]: Accepted password for john from 192.168.1.12 port 22
+Mar 29 07:30:00 server01 sshd[4600]: Failed password for root from 115.238.245.4 port 22
+Mar 29 07:30:01 server01 sshd[4601]: Failed password for root from 115.238.245.4 port 22
+Mar 29 07:30:02 server01 sshd[4602]: Failed password for root from 115.238.245.4 port 22
+LOGIN_FAILED user=kali ip=192.168.43.50
+LOGIN_FAILED user=kali ip=192.168.43.50
+LOGIN_FAILED user=kali ip=192.168.43.50
+LOGIN_FAILED user=kali ip=192.168.43.50
+LOGIN_FAILED user=kali ip=192.168.43.50
+FAILED_LOGIN user=kali ip=192.168.43.50
+FAILED_LOGIN user=kali ip=192.168.43.50
+FAILED_LOGIN user=kali ip=192.168.43.50
+FAILED_LOGIN user=kali ip=192.168.43.50
+FAILED_LOGIN user=kali ip=192.168.43.50Apr 26 22:39:35 server01 sshd[2177]: Failed password for invalid user oracle from 5.5.5.5 port 22
+Apr 26 22:40:47 server01 sshd[7224]: Failed password for admin from 44.44.44.44 port 22
+Apr 26 23:30:00 server01 sshd[5765]: Accepted password for dev from 192.168.1.20 port 22
+Apr 26 22:48:53 server01 sudo[1315]: john : TTY=pts/1 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/shadow
+Apr 27 23:27:21 server01 sshd[1939]: Failed password for root from 8.8.8.8 port 22
+Apr 28 10:29:38 server01 sshd[4435]: Failed password for invalid user oracle from 5.5.5.5 port 22
+Apr 28 10:35:23 server01 sshd[7863]: Failed password for admin from 44.44.44.44 port 22
+Apr 28 10:35:31 server01 sshd[9363]: Failed password for admin from 44.44.44.44 port 22
+Apr 28 10:35:33 server01 sshd[9072]: Failed password for admin from 44.44.44.44 port 22
+Apr 28 10:35:36 server01 sshd[6333]: Failed password for admin from 44.44.44.44 port 22
+Apr 28 10:35:38 server01 sshd[5645]: Failed password for admin from 44.44.44.44 port 22
+Apr 28 10:35:44 server01 sshd[1980]: Failed password for admin from 44.44.44.44 port 22
+Apr 28 10:51:14 server01 sudo[5196]: john : TTY=pts/1 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/shadow
+Apr 30 00:14:05 server01 sshd[5375]: Failed password for root from 8.8.8.8 port 22
+Apr 30 00:14:55 server01 sshd[3202]: Failed password for invalid user oracle from 5.5.5.5 port 22
+Apr 30 00:15:43 server01 sshd[8235]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 00:16:17 server01 sshd[6209]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 00:16:21 server01 sshd[7344]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 00:16:24 server01 sshd[1323]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 00:16:26 server01 sshd[4163]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 00:17:16 server01 sudo[3919]: john : TTY=pts/1 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/shadow
+Apr 30 00:18:10 server01 sudo[7034]: john : TTY=pts/1 ; PWD=/etc ; USER=root ; COMMAND=/bin/cat /etc/shadow
+Apr 30 11:42:28 server01 sshd[5093]: Failed password for root from 8.8.8.8 port 22
+Apr 30 11:43:06 server01 sshd[2973]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 11:43:08 server01 sshd[2111]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 11:43:10 server01 sshd[2909]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 11:43:12 server01 sshd[8814]: Failed password for admin from 44.44.44.44 port 22
+Apr 30 11:43:13 server01 sshd[8258]: Failed password for admin from 44.44.44.44 port 22

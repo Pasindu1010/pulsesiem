@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseSIEM — SOC Dashboard</title>
+
+  <!-- Fonts: Syne (display), DM Mono (data), DM Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+/* ═══════════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════════ */
+:root {
+  --bg-void:     #04080f;
+  --bg-base:     #070e1a;
+  --bg-surface:  #0b1525;
+  --bg-elevated: #0f1d30;
+  --bg-hover:    #152338;
+  --bg-active:   #1a2c43;
+
+  --border-dim:    rgba(255,255,255,0.05);
+  --border-subtle: rgba(255,255,255,0.09);
+  --border-bright: rgba(0,180,255,0.25);
+
+  --cyan:      #00b8ff;
+  --cyan-dim:  rgba(0,184,255,0.12);
+  --cyan-glow: 0 0 24px rgba(0,184,255,0.28);
+
+  --red:       #f53b3b;
+  --red-dim:   rgba(245,59,59,0.12);
+  --amber:     #f5a623;
+  --amber-dim: rgba(245,166,35,0.12);
+  --green:     #22d48f;
+  --green-dim: rgba(34,212,143,0.12);
+  --purple:    #8b5cf6;
+
+  --text-1: #dde8f5;
+  --text-2: #6d8fad;
+  --text-3: #354f68;
+
+  --sidebar-w:      240px;
+  --sidebar-w-coll: 64px;
+
+  --font-display: 'Syne', sans-serif;
+  --font-mono:    'DM Mono', monospace;
+  --font-body:    'DM Sans', sans-serif;
+
+  --r-sm: 6px;
+  --r:    10px;
+  --r-lg: 14px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background:  var(--bg-void);
+  color:       var(--text-1);
+  min-height:  100vh;
+  display:     flex;
+  overflow-x:  hidden;
+}
+
+/* Dot-matrix texture */
+body::before {
+  content:    '';
+  position:   fixed;
+  inset:      0;
+  background-image: radial-gradient(circle, rgba(0,184,255,0.06) 1px, transparent 1px);
+  background-size:  28px 28px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ═══════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════ */
+.sidebar {
+  position:    fixed;
+  left: 0; top: 0; bottom: 0;
+  width:       var(--sidebar-w);
+  background:  var(--bg-surface);
+  border-right: 1px solid var(--border-dim);
+  display:     flex;
+  flex-direction: column;
+  z-index:     200;
+  transition:  width 0.3s cubic-bezier(.4,0,.2,1);
+  overflow:    hidden;
+}
+.sidebar.collapsed { width: var(--sidebar-w-coll); }
+
+/* Brand */
+.sb-logo {
+  display:     flex;
+  align-items: center;
+  gap:         12px;
+  padding:     20px 18px;
+  border-bottom: 1px solid var(--border-dim);
+  min-height:  68px;
+  flex-shrink: 0;
+}
+.sb-logo-icon {
+  width: 36px; height: 36px;
+  flex-shrink: 0;
+  background:  linear-gradient(135deg, #0055cc, var(--cyan));
+  border-radius: var(--r-sm);
+  display:     flex;
+  align-items: center;
+  justify-content: center;
+  color:       #fff;
+  font-size:   15px;
+  box-shadow:  0 4px 16px rgba(0,100,220,0.35);
+}
+.sb-logo-text { overflow: hidden; white-space: nowrap; transition: opacity 0.2s; }
+.sidebar.collapsed .sb-logo-text { opacity: 0; pointer-events: none; }
+.sb-logo-name {
+  font-family: var(--font-display);
+  font-size:   17px; font-weight: 800;
+  letter-spacing: 1.5px;
+  color: var(--text-1); line-height: 1;
+}
+.sb-logo-tag {
+  font-family: var(--font-mono);
+  font-size:   9px; color: var(--text-2);
+  letter-spacing: 3px; text-transform: uppercase;
+  margin-top: 3px;
+}
+
+/* Collapse handle */
+.sb-toggle {
+  position:    absolute;
+  right:       -13px; top: 78px;
+  width:       26px; height: 26px;
+  background:  var(--bg-elevated);
+  border:      1px solid var(--border-subtle);
+  border-radius: 50%;
+  display:     flex;
+  align-items: center;
+  justify-content: center;
+  cursor:      pointer;
+  color:       var(--text-2);
+  font-size:   10px;
+  z-index:     10;
+  transition:  all 0.2s;
+}
+.sb-toggle:hover { background: var(--bg-active); color: var(--cyan); border-color: var(--border-bright); }
+.sidebar.collapsed .sb-toggle i { transform: rotate(180deg); }
+
+/* Nav groups */
+.sb-group { padding: 14px 10px 4px; flex-shrink: 0; }
+.sb-group-label {
+  font-family: var(--font-mono);
+  font-size:   9px; letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text-3);
+  padding: 0 8px; margin-bottom: 5px;
+  white-space: nowrap; overflow: hidden;
+  transition: opacity 0.2s;
+}
+.sidebar.collapsed .sb-group-label { opacity: 0; }
+
+.sb-item {
+  display:       flex;
+  align-items:   center;
+  gap:           11px;
+  padding:       10px 10px;
+  border-radius: var(--r-sm);
+  cursor:        pointer;
+  color:         var(--text-2);
+  font-size:     14px; font-weight: 500;
+  transition:    all 0.18s;
+  position:      relative;
+  white-space:   nowrap;
+  margin-bottom: 2px;
+  border:        1px solid transparent;
+  user-select:   none;
+}
+.sb-item:hover  { background: var(--bg-hover); color: var(--text-1); }
+.sb-item.active {
+  background: var(--cyan-dim);
+  color:      var(--cyan);
+  border-color: var(--border-bright);
+}
+.sb-item.active::before {
+  content:   '';
+  position:  absolute;
+  left: 0; top: 22%; bottom: 22%;
+  width:     3px;
+  background: var(--cyan);
+  border-radius: 0 2px 2px 0;
+}
+.sb-icon { width: 20px; text-align: center; font-size: 14px; flex-shrink: 0; }
+.sb-label { overflow: hidden; transition: opacity 0.2s; }
+.sidebar.collapsed .sb-label { opacity: 0; }
+
+.sb-badge {
+  margin-left:  auto;
+  background:   var(--red);
+  color:        #fff;
+  font-family:  var(--font-mono);
+  font-size:    10px;
+  padding:      1px 7px; line-height: 18px;
+  border-radius: 20px;
+  transition:   opacity 0.2s;
+  flex-shrink:  0;
+}
+.sidebar.collapsed .sb-badge { opacity: 0; }
+
+/* Footer health widget */
+.sb-footer {
+  margin-top:   auto;
+  padding:      12px;
+  border-top:   1px solid var(--border-dim);
+  flex-shrink:  0;
+}
+.health-box {
+  background:   var(--bg-elevated);
+  border-radius: var(--r-sm);
+  padding:      12px;
+  overflow:     hidden;
+  transition:   opacity 0.2s;
+}
+.sidebar.collapsed .health-box { opacity: 0; }
+.health-title {
+  font-family: var(--font-mono);
+  font-size:   9px; letter-spacing: 2px;
+  text-transform: uppercase;
+  color:       var(--text-3);
+  margin-bottom: 10px;
+}
+.health-row {
+  display:     flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  font-family: var(--font-mono);
+  font-size:   11px;
+}
+.health-row:last-child { margin-bottom: 0; }
+.hk { color: var(--text-2); }
+.hv { }
+.hv.ok   { color: var(--green); }
+.hv.warn { color: var(--amber); }
+.hv.crit { color: var(--red); }
+
+/* ═══════════════════════════════════════════════════
+   MAIN WRAPPER
+═══════════════════════════════════════════════════ */
+.main {
+  margin-left: var(--sidebar-w);
+  flex:        1;
+  display:     flex;
+  flex-direction: column;
+  min-height:  100vh;
+  transition:  margin-left 0.3s cubic-bezier(.4,0,.2,1);
+  position:    relative;
+  z-index:     1;
+}
+.sidebar.collapsed ~ .main { margin-left: var(--sidebar-w-coll); }
+
+/* ── Topbar ── */
+.topbar {
+  position:    sticky; top: 0; z-index: 100;
+  display:     flex;
+  align-items: center;
+  justify-content: space-between;
+  height:      68px;
+  padding:     0 32px;
+  background:  rgba(7,14,26,0.92);
+  border-bottom: 1px solid var(--border-dim);
+  backdrop-filter: blur(16px);
+  gap:         16px;
+}
+.topbar-left { display: flex; flex-direction: column; gap: 2px; }
+.page-title  { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--text-1); }
+.page-crumb  { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: 2px; text-transform: uppercase; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+
+/* Live chip */
+.chip-live {
+  display:     flex;
+  align-items: center;
+  gap:         7px;
+  padding:     6px 13px;
+  background:  var(--green-dim);
+  border:      1px solid rgba(34,212,143,0.2);
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size:   11px;
+  color:       var(--green);
+  letter-spacing: 1px;
+}
+.pulse {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulseAnim 2s ease infinite;
+}
+@keyframes pulseAnim {
+  0%,100% { box-shadow: 0 0 0 0 rgba(34,212,143,0.5); }
+  50%     { box-shadow: 0 0 0 5px rgba(34,212,143,0); }
+}
+
+/* Threat chip */
+.chip-threat {
+  display:     flex;
+  align-items: center;
+  gap:         7px;
+  padding:     6px 14px;
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size:   11px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  border:      1px solid;
+  transition:  all 0.4s;
+}
+.chip-threat.ok     { background: var(--green-dim); color: var(--green); border-color: rgba(34,212,143,0.2); }
+.chip-threat.medium { background: var(--amber-dim); color: var(--amber); border-color: rgba(245,166,35,0.22); }
+.chip-threat.high   { background: var(--red-dim);   color: var(--red);   border-color: rgba(245,59,59,0.25);
+  animation: threatPulse 2s ease infinite; }
+@keyframes threatPulse {
+  0%,100% { box-shadow: none; }
+  50%     { box-shadow: 0 0 18px rgba(245,59,59,0.3); }
+}
+
+/* Toggle */
+.toggle-wrap { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }
+.toggle { position: relative; width: 36px; height: 20px; display: inline-block; }
+.toggle input { display: none; }
+.toggle-slider {
+  position: absolute; inset: 0;
+  background: var(--bg-active);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  cursor: pointer; transition: all 0.25s;
+}
+.toggle-slider::before {
+  content: ''; position: absolute;
+  left: 3px; top: 3px; width: 12px; height: 12px;
+  background: var(--text-2);
+  border-radius: 50%; transition: transform 0.25s;
+}
+.toggle input:checked + .toggle-slider { background: var(--cyan-dim); border-color: var(--border-bright); }
+.toggle input:checked + .toggle-slider::before { background: var(--cyan); transform: translateX(16px); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 18px;
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono); font-size: 12px; font-weight: 500;
+  cursor: pointer; border: none;
+  letter-spacing: 0.5px;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #0055bb 0%, #0088dd 100%);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(0,100,200,0.3);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 5px 20px rgba(0,100,200,0.45); }
+.btn-primary:active { transform: translateY(0); }
+.btn-ghost {
+  background: var(--bg-elevated);
+  color: var(--text-2);
+  border: 1px solid var(--border-subtle);
+}
+.btn-ghost:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-bright); }
+
+/* Security center */
+.auth-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+@media (max-width: 960px) { .auth-grid { grid-template-columns: 1fr; } }
+.auth-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--r-lg);
+  padding: 20px 22px;
+}
+.auth-note {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.auth-field label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.auth-input, .auth-textarea {
+  width: 100%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 10px 12px;
+  outline: none;
+}
+.auth-input:focus, .auth-textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(0,184,255,0.1);
+}
+.auth-textarea {
+  min-height: 128px;
+  resize: vertical;
+}
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-2);
+}
+.status-pill.ok { background: var(--green-dim); color: var(--green); border-color: rgba(34,212,143,0.2); }
+.status-pill.warn { background: var(--amber-dim); color: var(--amber); border-color: rgba(245,166,35,0.22); }
+.status-pill.crit { background: var(--red-dim); color: var(--red); border-color: rgba(245,59,59,0.22); }
+.token-box {
+  background: #030810;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--r-sm);
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  word-break: break-all;
+  min-height: 92px;
+}
+.mini-list {
+  display: grid;
+  gap: 10px;
+}
+.mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.mini-row b { color: var(--text-1); font-weight: 500; }
+.mono-output {
+  background: #030810;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--r-sm);
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  min-height: 116px;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+
+/* ── Page content ── */
+.page { padding: 28px 32px 56px; flex: 1; }
+.view { display: none; }
+.view.active { display: block; }
+
+/* ═══════════════════════════════════════════════════
+   STATUS RIBBON
+═══════════════════════════════════════════════════ */
+.ribbon {
+  display:     flex;
+  background:  var(--bg-surface);
+  border:      1px solid var(--border-dim);
+  border-radius: var(--r);
+  overflow:    hidden;
+  margin-bottom: 26px;
+}
+.ribbon-cell {
+  display:     flex;
+  align-items: center;
+  gap:         11px;
+  padding:     12px 22px;
+  flex:        1;
+  border-right: 1px solid var(--border-dim);
+  font-family: var(--font-mono);
+  font-size:   12px;
+}
+.ribbon-cell:last-child { border-right: none; }
+.ri-icon {
+  width: 30px; height: 30px;
+  border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; flex-shrink: 0;
+}
+.ri-icon.blue   { background: rgba(0,100,200,0.14); color: var(--cyan); }
+.ri-icon.green  { background: var(--green-dim);     color: var(--green); }
+.ri-icon.amber  { background: var(--amber-dim);     color: var(--amber); }
+.ri-icon.purple { background: rgba(139,92,246,0.14); color: var(--purple); }
+.ri-body  { display: flex; flex-direction: column; gap: 1px; }
+.ri-label { font-size: 9px; color: var(--text-3); letter-spacing: 2px; text-transform: uppercase; }
+.ri-value { font-size: 12px; color: var(--text-1); }
+
+/* ═══════════════════════════════════════════════════
+   SECTION HEADING
+═══════════════════════════════════════════════════ */
+.sec-head {
+  display:     flex;
+  align-items: center;
+  gap:         12px;
+  margin-bottom: 18px;
+}
+.sec-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: var(--text-1); white-space: nowrap; }
+.sec-line  { flex: 1; height: 1px; background: var(--border-dim); }
+.sec-sub   { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: 1.5px; white-space: nowrap; }
+
+/* ═══════════════════════════════════════════════════
+   STAT CARDS
+═══════════════════════════════════════════════════ */
+.cards {
+  display:               grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap:                   18px;
+  margin-bottom:         26px;
+}
+@media (max-width: 1200px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width:  640px) { .cards { grid-template-columns: 1fr; } }
+
+.card {
+  background:  var(--bg-surface);
+  border:      1px solid var(--border-dim);
+  border-radius: var(--r-lg);
+  padding:     22px 24px 20px;
+  position:    relative;
+  overflow:    hidden;
+  transition:  border-color 0.25s, transform 0.2s;
+  animation:   riseIn 0.5s ease both;
+}
+.card:hover { border-color: var(--border-bright); transform: translateY(-2px); }
+
+/* Top accent bar */
+.card::before {
+  content:  '';
+  position: absolute;
+  top: 0; left: 20px; right: 20px;
+  height:   2px;
+  background: var(--c, var(--cyan));
+  border-radius: 0 0 2px 2px;
+  opacity: 0.75;
+}
+/* Glow blob */
+.card::after {
+  content:  '';
+  position: absolute;
+  top: -45px; right: -20px;
+  width: 130px; height: 130px;
+  border-radius: 50%;
+  background: var(--c, var(--cyan));
+  opacity:  0.04;
+  pointer-events: none;
+}
+
+.card.cc  { --c: var(--cyan); }
+.card.cp  { --c: var(--purple); }
+.card.cr  { --c: var(--red); }
+.card.ca  { --c: var(--amber); }
+
+.card-top {
+  display:     flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.card-label {
+  font-family: var(--font-mono);
+  font-size:   10px; letter-spacing: 2px;
+  text-transform: uppercase;
+  color:       var(--text-2);
+}
+.card-ico {
+  width: 38px; height: 38px;
+  border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border-dim);
+  color: var(--c, var(--cyan));
+  flex-shrink: 0;
+}
+.card-val {
+  font-family: var(--font-display);
+  font-size:   48px; font-weight: 800;
+  color:       var(--c, var(--cyan));
+  line-height: 1; letter-spacing: -1px;
+  margin-bottom: 8px;
+}
+.card-foot {
+  font-family: var(--font-mono);
+  font-size:   11px; color: var(--text-3);
+  display:     flex; align-items: center; gap: 6px;
+}
+
+.card:nth-child(1) { animation-delay: 0.06s; }
+.card:nth-child(2) { animation-delay: 0.12s; }
+.card:nth-child(3) { animation-delay: 0.18s; }
+.card:nth-child(4) { animation-delay: 0.24s; }
+
+.eval-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  margin-bottom: 26px;
+}
+@media (max-width: 1200px) { .eval-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width:  640px) { .eval-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.eval-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--r);
+  padding: 12px 14px;
+}
+.eval-k {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 8px;
+}
+.eval-v {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-1);
+  line-height: 1;
+}
+
+/* ═══════════════════════════════════════════════════
+   PANEL (chart container)
+═══════════════════════════════════════════════════ */
+.charts-row {
+  display:               grid;
+  grid-template-columns: 310px 1fr;
+  gap:                   18px;
+  margin-bottom:         26px;
+}
+@media (max-width: 960px) { .charts-row { grid-template-columns: 1fr; } }
+
+.panel {
+  background:  var(--bg-surface);
+  border:      1px solid var(--border-dim);
+  border-radius: var(--r-lg);
+  padding:     22px 24px;
+  animation:   riseIn 0.55s ease both;
+}
+.panel:nth-child(2) { animation-delay: 0.08s; }
+.panel-head {
+  display:     flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.panel-title {
+  display:     flex;
+  align-items: center;
+  gap:         9px;
+  font-family: var(--font-display);
+  font-size:   13px; font-weight: 700;
+  color:       var(--text-1);
+}
+.panel-title i { color: var(--cyan); font-size: 12px; }
+.panel-meta { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: 1px; }
+
+/* ═══════════════════════════════════════════════════
+   TABLE
+═══════════════════════════════════════════════════ */
+.tbl-wrap {
+  background:  var(--bg-surface);
+  border:      1px solid var(--border-dim);
+  border-radius: var(--r-lg);
+  overflow:    hidden;
+  animation:   riseIn 0.6s ease both 0.1s;
+}
+.tbl-bar {
+  display:     flex;
+  align-items: center;
+  padding:     15px 22px;
+  border-bottom: 1px solid var(--border-dim);
+  gap:         12px;
+}
+.tbl-title {
+  display:     flex;
+  align-items: center;
+  gap:         9px;
+  font-family: var(--font-display);
+  font-size:   13px; font-weight: 700;
+  color:       var(--text-1);
+}
+.tbl-title i { color: var(--cyan); }
+.badge {
+  background:  var(--cyan-dim);
+  border:      1px solid var(--border-bright);
+  color:       var(--cyan);
+  font-family: var(--font-mono);
+  font-size:   11px;
+  padding:     2px 9px; border-radius: 20px;
+}
+.tbl-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead { background: rgba(255,255,255,0.02); }
+th {
+  padding:     10px 18px;
+  text-align:  left;
+  font-family: var(--font-mono);
+  font-size:   9px; letter-spacing: 2px;
+  text-transform: uppercase;
+  color:       var(--text-3);
+  border-bottom: 1px solid var(--border-dim);
+  white-space: nowrap;
+}
+td {
+  padding:     13px 18px;
+  font-family: var(--font-mono);
+  font-size:   12px; color: var(--text-1);
+  border-bottom: 1px solid var(--border-dim);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr { transition: background 0.15s; }
+tbody tr:hover { background: var(--bg-hover); }
+tbody tr.row-high { background: rgba(245,59,59,0.025); }
+tbody tr.row-high:hover { background: rgba(245,59,59,0.05); }
+
+@keyframes rowFlash {
+  0%   { background: rgba(0,184,255,0.1); }
+  100% { background: transparent; }
+}
+.flash { animation: rowFlash 1.4s ease; }
+
+.col-n    { color: var(--text-3) !important; width: 40px; }
+.col-ts b { font-weight: 400; }
+.col-ts span { color: var(--text-3) !important; }
+.col-user { color: var(--cyan) !important; }
+.col-ip   { color: var(--text-2) !important; }
+.col-desc { color: var(--text-2) !important; white-space: normal; min-width: 200px; max-width: 280px; font-size: 11px; line-height: 1.55; }
+
+.rule-pill {
+  display:     inline-flex;
+  align-items: center; gap: 5px;
+  background:  rgba(0,184,255,0.07);
+  border:      1px solid rgba(0,184,255,0.15);
+  color:       var(--cyan);
+  font-family: var(--font-mono);
+  font-size:   10px;
+  padding:     3px 9px;
+  border-radius: var(--r-sm);
+}
+
+.sev {
+  display:     inline-flex;
+  align-items: center; gap: 6px;
+  padding:     4px 11px;
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size:   10px; font-weight: 500;
+  letter-spacing: 0.5px; text-transform: uppercase;
+  border:      1px solid transparent;
+  white-space: nowrap;
+}
+.sev::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.sev-High   { background: var(--red-dim);   color: var(--red);   border-color: rgba(245,59,59,0.25); }
+.sev-Medium { background: var(--amber-dim); color: var(--amber); border-color: rgba(245,166,35,0.25); }
+.sev-Low    { background: var(--green-dim); color: var(--green); border-color: rgba(34,212,143,0.2); }
+
+.empty {
+  text-align: center; padding: 60px 20px;
+  color: var(--text-3); font-family: var(--font-mono); font-size: 13px;
+}
+.empty i { font-size: 36px; margin-bottom: 14px; display: block; }
+
+/* ═══════════════════════════════════════════════════
+   FILTER BAR
+═══════════════════════════════════════════════════ */
+.filter-bar {
+  display:     flex;
+  flex-wrap:   wrap;
+  align-items: center;
+  gap:         10px;
+  background:  var(--bg-surface);
+  border:      1px solid var(--border-dim);
+  border-radius: var(--r);
+  padding:     12px 18px;
+  margin-bottom: 16px;
+}
+.fg { display: flex; align-items: center; gap: 8px; }
+.fg label { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; }
+.filter-select, .filter-input {
+  background:  var(--bg-elevated);
+  border:      1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+  color:       var(--text-1);
+  font-family: var(--font-mono); font-size: 12px;
+  padding:     7px 12px; outline: none;
+  cursor:      pointer; min-width: 130px;
+  transition:  border-color 0.2s, box-shadow 0.2s;
+}
+.filter-select:hover, .filter-input:hover { border-color: var(--border-bright); }
+.filter-select:focus, .filter-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,184,255,0.1); }
+
+/* Severity pills */
+.pills { display: flex; gap: 6px; }
+.pill {
+  padding:     5px 12px; border-radius: 20px;
+  font-family: var(--font-mono); font-size: 11px;
+  cursor:      pointer; user-select: none;
+  border:      1px solid var(--border-subtle);
+  color:       var(--text-2); background: var(--bg-elevated);
+  transition:  all 0.18s;
+}
+.pill:hover { color: var(--text-1); }
+.pill.on.p-all    { background: var(--cyan-dim);  color: var(--cyan);  border-color: var(--border-bright); }
+.pill.on.p-high   { background: var(--red-dim);   color: var(--red);   border-color: rgba(245,59,59,0.3); }
+.pill.on.p-medium { background: var(--amber-dim); color: var(--amber); border-color: rgba(245,166,35,0.3); }
+.pill.on.p-low    { background: var(--green-dim); color: var(--green); border-color: rgba(34,212,143,0.3); }
+
+/* ═══════════════════════════════════════════════════
+   LOG TERMINAL
+═══════════════════════════════════════════════════ */
+.term-wrap { border: 1px solid var(--border-dim); border-radius: var(--r-lg); overflow: hidden; }
+.term-bar {
+  display:     flex;
+  align-items: center;
+  gap:         12px;
+  padding:     12px 20px;
+  background:  var(--bg-surface);
+  border-bottom: 1px solid var(--border-dim);
+}
+.term-dots { display: flex; gap: 6px; }
+.tdot { width: 11px; height: 11px; border-radius: 50%; }
+.tdot:nth-child(1) { background: #f53b3b; }
+.tdot:nth-child(2) { background: #f5a623; }
+.tdot:nth-child(3) { background: #22d48f; }
+.term-label { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); letter-spacing: 1px; }
+.terminal {
+  background:  #030810;
+  padding:     18px 22px;
+  font-family: var(--font-mono); font-size: 12px;
+  height:      480px; overflow-y: auto;
+  line-height: 1.75;
+}
+.t-line { }
+.t-ts   { color: var(--text-3); }
+.t-rule { color: var(--cyan); }
+.t-user { color: #4af; }
+.t-ip   { color: var(--text-2); }
+.t-high { color: var(--red); }
+.t-med  { color: var(--amber); }
+.t-low  { color: var(--green); }
+.t-ok   { color: var(--green); }
+.t-sudo { color: #c084fc; }
+
+/* ═══════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════ */
+.toast-dock { position: fixed; bottom: 24px; right: 28px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  display:     flex; align-items: center; gap: 10px;
+  background:  var(--bg-elevated);
+  border:      1px solid var(--border-subtle);
+  border-left: 3px solid var(--cyan);
+  border-radius: var(--r);
+  padding:     12px 18px;
+  font-family: var(--font-mono); font-size: 12px;
+  color:       var(--text-1); min-width: 280px;
+  box-shadow:  0 8px 30px rgba(0,0,0,0.4);
+  animation:   toastIn 0.3s ease;
+}
+.toast.success { border-left-color: var(--green); }
+.toast.error   { border-left-color: var(--red); }
+.toast.warning { border-left-color: var(--amber); }
+.toast i.success { color: var(--green); }
+.toast i.error   { color: var(--red); }
+.toast i.warning { color: var(--amber); }
+.toast i.info    { color: var(--cyan); }
+@keyframes toastIn  { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes toastOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+
+/* ═══════════════════════════════════════════════════
+   LOADER
+═══════════════════════════════════════════════════ */
+.loader {
+  position: fixed; inset: 0; z-index: 999;
+  background: rgba(4,8,15,0.82);
+  backdrop-filter: blur(6px);
+  display: none; align-items: center; justify-content: center;
+  flex-direction: column; gap: 20px;
+}
+.loader.on { display: flex; }
+.spin-ring {
+  width: 52px; height: 52px;
+  border: 3px solid var(--bg-active);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-txt {
+  font-family: var(--font-display);
+  font-size: 13px; letter-spacing: 4px;
+  color: var(--cyan); text-transform: uppercase;
+}
+
+/* ═══════════════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════════════ */
+@keyframes riseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+::-webkit-scrollbar       { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-active); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-bright); }
+</style>
+</head>
+<body>
+
+<!-- Loader -->
+<div class="loader" id="loader">
+  <div class="spin-ring"></div>
+  <div class="loader-txt">Analysing Logs…</div>
+</div>
+
+<!-- Toasts -->
+<div class="toast-dock" id="toastDock"></div>
+
+<!-- ═══════════════════════════════ SIDEBAR ════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+
+  <div class="sb-toggle" onclick="document.getElementById('sidebar').classList.toggle('collapsed')">
+    <i class="fa fa-chevron-left"></i>
+  </div>
+
+  <!-- Brand -->
+  <div class="sb-logo">
+    <div class="sb-logo-icon"><i class="fa fa-shield-halved"></i></div>
+    <div class="sb-logo-text">
+      <div class="sb-logo-name">PulseSIEM</div>
+      <div class="sb-logo-tag">SOC Platform</div>
+    </div>
+  </div>
+
+  <!-- Main nav -->
+  <div class="sb-group">
+    <div class="sb-group-label">Main</div>
+
+    <div class="sb-item active" data-view="dashboard" onclick="switchView('dashboard',this)">
+      <span class="sb-icon"><i class="fa fa-gauge-high"></i></span>
+      <span class="sb-label">Dashboard</span>
+    </div>
+
+    <div class="sb-item" data-view="alerts" onclick="switchView('alerts',this)">
+      <span class="sb-icon"><i class="fa fa-triangle-exclamation"></i></span>
+      <span class="sb-label">Alerts</span>
+      <span class="sb-badge" id="navBadge">—</span>
+    </div>
+
+    <div class="sb-item" data-view="logs" onclick="switchView('logs',this)">
+      <span class="sb-icon"><i class="fa fa-terminal"></i></span>
+      <span class="sb-label">Log Viewer</span>
+    </div>
+
+    <div class="sb-item" data-view="security" onclick="switchView('security',this)">
+      <span class="sb-icon"><i class="fa fa-lock"></i></span>
+      <span class="sb-label">Security Center</span>
+    </div>
+  </div>
+
+  <!-- Tools nav -->
+  <div class="sb-group">
+    <div class="sb-group-label">Tools</div>
+
+    <div class="sb-item" onclick="ingestLogs()">
+      <span class="sb-icon"><i class="fa fa-rotate"></i></span>
+      <span class="sb-label">Re-ingest Logs</span>
+    </div>
+
+    <div class="sb-item" onclick="refreshAll(false)">
+      <span class="sb-icon"><i class="fa fa-arrows-rotate"></i></span>
+      <span class="sb-label">Refresh Data</span>
+    </div>
+  </div>
+
+  <!-- Health widget -->
+  <div class="sb-footer">
+    <div class="health-box">
+      <div class="health-title">System Health</div>
+      <div class="health-row">
+        <span class="hk"><i class="fa fa-circle-dot" style="font-size:8px;margin-right:4px"></i>Engine</span>
+        <span class="hv ok" id="hEngine">Online</span>
+      </div>
+      <div class="health-row">
+        <span class="hk"><i class="fa fa-database" style="font-size:8px;margin-right:4px"></i>Database</span>
+        <span class="hv ok">SQLite</span>
+      </div>
+      <div class="health-row">
+        <span class="hk"><i class="fa fa-clock" style="font-size:8px;margin-right:4px"></i>Refresh</span>
+        <span class="hv" id="hRefresh">30s</span>
+      </div>
+    </div>
+  </div>
+
+</aside>
+
+<!-- ════════════════════════════ MAIN ════════════════════════════ -->
+<div class="main">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="page-title" id="pageTitle">Security Overview</div>
+      <div class="page-crumb">PULSESIEM &nbsp;/&nbsp; <span id="pageCrumb">DASHBOARD</span></div>
+    </div>
+    <div class="topbar-right">
+      <div class="chip-live"><div class="pulse"></div>LIVE</div>
+      <div class="chip-threat ok" id="chipThreat"><i class="fa fa-shield-halved"></i><span id="chipLabel">ALL CLEAR</span></div>
+      <div class="toggle-wrap">
+        <label class="toggle"><input type="checkbox" id="autoRefresh" checked /><span class="toggle-slider"></span></label>
+        AUTO
+      </div>
+      <button class="btn btn-primary" onclick="ingestLogs()"><i class="fa fa-rotate"></i> INGEST LOGS</button>
+    </div>
+  </header>
+
+  <!-- Page -->
+  <main class="page">
+
+    <!-- ══════════════ VIEW: DASHBOARD ══════════════ -->
+    <section class="view active" id="view-dashboard">
+
+      <!-- Ribbon -->
+      <div class="ribbon">
+        <div class="ribbon-cell">
+          <div class="ri-icon blue"><i class="fa fa-server"></i></div>
+          <div class="ri-body"><span class="ri-label">Log Sources</span><span class="ri-value" id="logSourcesValue">1 source</span></div>
+        </div>
+        <div class="ribbon-cell">
+          <div class="ri-icon green"><i class="fa fa-circle-check"></i></div>
+          <div class="ri-body"><span class="ri-label">Engine</span><span class="ri-value">Rule-based v1.0</span></div>
+        </div>
+        <div class="ribbon-cell">
+          <div class="ri-icon amber"><i class="fa fa-clock-rotate-left"></i></div>
+          <div class="ri-body"><span class="ri-label">Last Ingest</span><span class="ri-value" id="lastIngest">—</span></div>
+        </div>
+        <div class="ribbon-cell">
+          <div class="ri-icon purple"><i class="fa fa-code-branch"></i></div>
+          <div class="ri-body"><span class="ri-label">Rules Loaded</span><span class="ri-value">8 detection rules</span></div>
+        </div>
+      </div>
+
+      <!-- Cards -->
+      <div class="sec-head">
+        <span class="sec-title">Overview</span>
+        <div class="sec-line"></div>
+        <span class="sec-sub">LIVE METRICS</span>
+      </div>
+
+      <div class="cards">
+        <div class="card cc">
+          <div class="card-top">
+            <div class="card-label">Logs Processed</div>
+            <div class="card-ico"><i class="fa fa-file-lines"></i></div>
+          </div>
+          <div class="card-val" id="cardLogs">0</div>
+          <div class="card-foot"><i class="fa fa-arrow-up-right-from-square"></i> total lines ingested</div>
+        </div>
+        <div class="card cp">
+          <div class="card-top">
+            <div class="card-label">Total Alerts</div>
+            <div class="card-ico"><i class="fa fa-bell"></i></div>
+          </div>
+          <div class="card-val" id="cardTotal">0</div>
+          <div class="card-foot"><i class="fa fa-layer-group"></i> rules triggered</div>
+        </div>
+        <div class="card cr">
+          <div class="card-top">
+            <div class="card-label">High Severity</div>
+            <div class="card-ico"><i class="fa fa-triangle-exclamation"></i></div>
+          </div>
+          <div class="card-val" id="cardHigh">0</div>
+          <div class="card-foot"><i class="fa fa-skull-crossbones"></i> critical threats</div>
+        </div>
+        <div class="card ca">
+          <div class="card-top">
+            <div class="card-label">Medium Severity</div>
+            <div class="card-ico"><i class="fa fa-circle-exclamation"></i></div>
+          </div>
+          <div class="card-val" id="cardMed">0</div>
+          <div class="card-foot"><i class="fa fa-eye"></i> warnings</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="sec-head">
+        <span class="sec-title">Analytics</span>
+        <div class="sec-line"></div>
+        <span class="sec-sub">VISUALISATION</span>
+      </div>
+
+      <div class="charts-row">
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title"><i class="fa fa-chart-pie"></i> Severity Split</div>
+            <div class="panel-meta">ALL TIME</div>
+          </div>
+          <div style="position:relative;height:230px"><canvas id="sevChart"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title"><i class="fa fa-chart-line"></i> Alerts Over Time</div>
+            <div class="panel-meta">DAILY</div>
+          </div>
+          <div style="position:relative;height:230px"><canvas id="timeChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Recent alerts -->
+      <div class="sec-head">
+        <span class="sec-title">Recent Alerts</span>
+        <div class="sec-line"></div>
+        <span class="sec-sub">LATEST 10</span>
+      </div>
+      <div class="tbl-wrap">
+        <div class="tbl-bar">
+          <div class="tbl-title"><i class="fa fa-bolt"></i> Live Feed</div>
+          <span class="badge" id="recentBadge">0 alerts</span>
+          <div style="margin-left:auto">
+            <button class="btn btn-ghost" onclick="switchView('alerts', document.querySelector('[data-view=alerts]'))">
+              <i class="fa fa-arrow-right"></i> View All
+            </button>
+          </div>
+        </div>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>#</th><th>Timestamp</th><th>Rule</th><th>User</th><th>IP Address</th><th>Severity</th></tr></thead>
+            <tbody id="recentBody">
+              <tr><td colspan="6"><div class="empty"><i class="fa fa-radar"></i>Click INGEST LOGS to populate data</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sec-head">
+        <span class="sec-title">Evaluation</span>
+        <div class="sec-line"></div>
+        <span class="sec-sub">ACCURACY • PERFORMANCE • RESOURCES</span>
+      </div>
+
+      <div class="eval-grid">
+        <div class="eval-card"><div class="eval-k">Detection Accuracy</div><div class="eval-v" id="evalAccuracy">--</div></div>
+        <div class="eval-card"><div class="eval-k">F1 Score</div><div class="eval-v" id="evalF1">--</div></div>
+        <div class="eval-card"><div class="eval-k">Events / Sec</div><div class="eval-v" id="evalEps">--</div></div>
+        <div class="eval-card"><div class="eval-k">Ingest Latency</div><div class="eval-v" id="evalLatency">--</div></div>
+        <div class="eval-card"><div class="eval-k">CPU %</div><div class="eval-v" id="evalCpu">--</div></div>
+        <div class="eval-card"><div class="eval-k">Memory MB</div><div class="eval-v" id="evalMem">--</div></div>
+      </div>
+    </section>
+
+    <!-- ══════════════ VIEW: ALERTS ══════════════ -->
+    <section class="view" id="view-alerts">
+
+      <div class="sec-head" style="margin-bottom:20px">
+        <span class="sec-title">Alert Management</span>
+        <div class="sec-line"></div>
+        <span class="sec-sub">FILTER &amp; ANALYSE</span>
+      </div>
+
+      <div class="filter-bar">
+        <div class="fg">
+          <label><i class="fa fa-filter"></i> Severity</label>
+          <div class="pills">
+            <span class="pill on p-all"    onclick="setSev('',this)">All</span>
+            <span class="pill p-high"      onclick="setSev('High',this)"><i class="fa fa-circle" style="font-size:7px;color:var(--red)"></i> High</span>
+            <span class="pill p-medium"    onclick="setSev('Medium',this)"><i class="fa fa-circle" style="font-size:7px;color:var(--amber)"></i> Medium</span>
+            <span class="pill p-low"       onclick="setSev('Low',this)"><i class="fa fa-circle" style="font-size:7px;color:var(--green)"></i> Low</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label><i class="fa fa-calendar-days"></i> From</label>
+          <input type="datetime-local" class="filter-input" id="filterStart" onchange="loadAlerts(false)" />
+        </div>
+        <div class="fg">
+          <label>To</label>
+          <input type="datetime-local" class="filter-input" id="filterEnd" onchange="loadAlerts(false)" />
+        </div>
+        <div style="margin-left:auto">
+          <button class="btn btn-ghost" onclick="clearFilters()"><i class="fa fa-xmark"></i> Clear</button>
+        </div>
+      </div>
+
+      <div class="tbl-wrap">
+        <div class="tbl-bar">
+          <div class="tbl-title"><i class="fa fa-triangle-exclamation"></i> Security Alerts</div>
+          <span class="badge" id="alertBadge">0 alerts</span>
+        </div>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr>
+              <th class="col-n">#</th>
+              <th>Timestamp</th><th>Rule / Event</th><th>Description</th>
+              <th>User</th><th>IP Address</th><th>Severity</th>
+            </tr></thead>
+            <tbody id="alertBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ VIEW: LOGS ══════════════ -->
+    <section class="view" id="view-logs">
+
+      <div class="sec-head" style="margin-bottom:20px">
+        <span class="sec-title">Raw Log Stream</span>
+        <div class="sec-line"></div>
+        <span class="sec-sub">ALERT LOG VIEWER</span>
+      </div>
+
+      <div class="term-wrap">
+        <div class="term-bar">
+          <div class="term-dots"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div>
+          <div class="term-label">siem@server:~$ tail -f alerts.log</div>
+          <div style="margin-left:auto">
+            <button class="btn btn-ghost" style="font-size:11px;padding:5px 12px" onclick="loadLogViewer()"><i class="fa fa-arrows-rotate"></i> Refresh</button>
+          </div>
+        </div>
+        <div class="terminal" id="terminal">
+          <span style="color:var(--text-3)">Awaiting log data… click <strong style="color:var(--cyan)">INGEST LOGS</strong> to load.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ VIEW: SECURITY ══════════════ -->
+    <section class="view" id="view-security">
+
+      <div class="sec-head" style="margin-bottom:20px">
+        <span class="sec-title">Security Center</span>
+        <div class="sec-line"></div>
+        <span class="sec-sub">LOGIN • HEALTH • BACKUP • CONFIG</span>
+      </div>
+
+      <div class="auth-grid">
+        <div class="auth-card">
+          <div class="auth-note">Authentication</div>
+          <div class="sec-head" style="margin-bottom:14px">
+            <span class="sec-title" style="font-size:13px">Generate Session Token</span>
+            <div class="sec-line"></div>
+            <span class="status-pill" id="authModePill">Checking…</span>
+          </div>
+
+          <div class="auth-field">
+            <label for="loginUser">Username</label>
+            <input id="loginUser" class="auth-input" type="text" value="admin" placeholder="admin" />
+          </div>
+          <div class="auth-field">
+            <label for="loginPass">Password</label>
+            <input id="loginPass" class="auth-input" type="password" placeholder="your password" />
+          </div>
+
+          <div class="auth-actions">
+            <button class="btn btn-primary" onclick="loginUser()"><i class="fa fa-right-to-bracket"></i> Login</button>
+            <button class="btn btn-ghost" onclick="copyToken()"><i class="fa fa-copy"></i> Copy Token</button>
+            <button class="btn btn-ghost" onclick="clearToken()"><i class="fa fa-trash"></i> Clear Token</button>
+          </div>
+
+          <div style="margin-top:14px">
+            <div class="auth-note">Current Token</div>
+            <div class="token-box" id="tokenBox">No token stored yet.</div>
+          </div>
+
+          <div style="margin-top:14px">
+            <div class="auth-note">Status</div>
+            <div class="mini-list">
+              <div class="mini-row"><b>Auth Enabled</b><span id="authEnabledState">—</span></div>
+              <div class="mini-row"><b>Session User</b><span id="sessionUserState">—</span></div>
+              <div class="mini-row"><b>API Access</b><span id="apiAccessState">—</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-card">
+          <div class="auth-note">Operations</div>
+          <div class="sec-head" style="margin-bottom:14px">
+            <span class="sec-title" style="font-size:13px">Quick Actions</span>
+            <div class="sec-line"></div>
+            <span class="status-pill ok">LIVE</span>
+          </div>
+
+          <div class="mini-list">
+            <div class="mini-row"><b>System Health</b><span id="healthState">Not checked</span></div>
+            <div class="mini-row"><b>Config Access</b><span id="configState">Not loaded</span></div>
+            <div class="mini-row"><b>Backup Status</b><span id="backupState">Not created</span></div>
+          </div>
+
+          <div class="auth-actions" style="margin-top:14px">
+            <button class="btn btn-ghost" onclick="checkHealth()"><i class="fa fa-heart-pulse"></i> Check Health</button>
+            <button class="btn btn-ghost" onclick="loadConfigInfo()"><i class="fa fa-gears"></i> Load Config</button>
+            <button class="btn btn-ghost" onclick="createBackupNow()"><i class="fa fa-database"></i> Create Backup</button>
+          </div>
+
+          <div style="margin-top:14px">
+            <div class="auth-note">Output</div>
+            <div class="mono-output" id="securityOutput">Use the actions above to validate the new production features.</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+</div>
+
+<!-- ════════════════════════════════ JS ════════════════════════════════ -->
+<script>
+/* ── Chart defaults ── */
+Chart.defaults.color       = '#354f68';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size   = 11;
+
+let sevChart = null, timeChart = null, refreshTimer = null, currentSev = '', latestAlertId = 0;
+const initialView = "{{ initial_view|default('dashboard') }}";
+
+/* ── Sidebar ── */
+// (toggle is inline onclick)
+
+/* ── Views ── */
+const viewMeta = {
+  dashboard: { title:'Security Overview',  crumb:'DASHBOARD' },
+  alerts:    { title:'Alert Management',   crumb:'ALERTS' },
+  logs:      { title:'Raw Log Stream',     crumb:'LOG VIEWER' },
+  security:  { title:'Security Center',    crumb:'AUTH & OPS' },
+};
+function switchView(name, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  if (el) el.classList.add('active');
+  document.getElementById('pageTitle').textContent = viewMeta[name].title;
+  document.getElementById('pageCrumb').textContent = viewMeta[name].crumb;
+  if (name === 'alerts') loadAlerts(false);
+  if (name === 'logs')   loadLogViewer();
+  if (name === 'security') updateSecurityPanel();
+}
+
+/* ── Charts ── */
+function initCharts() {
+  sevChart = new Chart(document.getElementById('sevChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['High','Medium','Low'],
+      datasets:[{ data:[0,0,0],
+        backgroundColor:['rgba(245,59,59,0.82)','rgba(245,166,35,0.82)','rgba(34,212,143,0.82)'],
+        borderColor:['#f53b3b','#f5a623','#22d48f'],
+        borderWidth:2, hoverOffset:8 }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'70%',
+      plugins:{
+        legend:{ position:'bottom', labels:{ padding:18, boxWidth:11, usePointStyle:true, color:'#6d8fad' } },
+        tooltip:{ callbacks:{ label: c => `  ${c.label}: ${c.parsed} alerts` } }
+      }
+    }
+  });
+
+  timeChart = new Chart(document.getElementById('timeChart'), {
+    type: 'line',
+    data:{
+      labels:[], datasets:[{
+        label:'Alerts', data:[],
+        borderColor:'#00b8ff', backgroundColor:'rgba(0,184,255,0.07)',
+        borderWidth:2,
+        pointBackgroundColor:'#00b8ff', pointBorderColor:'rgba(0,184,255,0.3)',
+        pointBorderWidth:4, pointRadius:4, pointHoverRadius:7,
+        fill:true, tension:0.45,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{mode:'index',intersect:false} },
+      scales:{
+        x:{ grid:{color:'rgba(255,255,255,0.04)'}, ticks:{maxRotation:30} },
+        y:{ beginAtZero:true, grid:{color:'rgba(255,255,255,0.04)'}, ticks:{stepSize:1} }
+      }
+    }
+  });
+}
+
+/* ── Stats ── */
+async function loadStats() {
+  try {
+    const d = await fetch('/api/stats').then(r => r.json());
+    counter('cardLogs',  d.logs_processed||0);
+    counter('cardTotal', d.total_alerts  ||0);
+    counter('cardHigh',  d.high_alerts   ||0);
+    counter('cardMed',   d.medium_alerts ||0);
+
+    document.getElementById('navBadge').textContent = d.high_alerts||0;
+    document.getElementById('logSourcesValue').textContent = `${(d.log_sources||[]).length} source(s)`;
+
+    const chip = document.getElementById('chipThreat');
+    const lbl  = document.getElementById('chipLabel');
+    const eng  = document.getElementById('hEngine');
+    if (d.high_alerts > 0) {
+      chip.className='chip-threat high'; lbl.textContent='THREAT ACTIVE';
+      eng.textContent='Alerting'; eng.className='hv crit';
+    } else if (d.medium_alerts > 0) {
+      chip.className='chip-threat medium'; lbl.textContent='MONITORING';
+      eng.textContent='Warning'; eng.className='hv warn';
+    } else {
+      chip.className='chip-threat ok'; lbl.textContent='ALL CLEAR';
+      eng.textContent='Online'; eng.className='hv ok';
+    }
+  } catch(e){ console.warn(e); }
+}
+
+async function loadEvaluation() {
+  try {
+    const d = await fetch('/api/evaluation').then(r => r.json());
+
+    if (d.detection?.available) {
+      document.getElementById('evalAccuracy').textContent = `${(d.detection.accuracy * 100).toFixed(1)}%`;
+      document.getElementById('evalF1').textContent = d.detection.f1_score.toFixed(2);
+    } else {
+      document.getElementById('evalAccuracy').textContent = '--';
+      document.getElementById('evalF1').textContent = '--';
+    }
+
+    if (d.performance?.ingest_duration_ms !== undefined) {
+      document.getElementById('evalEps').textContent = `${d.performance.events_per_second}`;
+      document.getElementById('evalLatency').textContent = `${d.performance.ingest_duration_ms}ms`;
+    } else {
+      document.getElementById('evalEps').textContent = '--';
+      document.getElementById('evalLatency').textContent = '--';
+    }
+
+    if (d.resource?.available) {
+      document.getElementById('evalCpu').textContent = `${d.resource.cpu_percent}`;
+      document.getElementById('evalMem').textContent = `${d.resource.memory_rss_mb}`;
+    } else {
+      document.getElementById('evalCpu').textContent = '--';
+      document.getElementById('evalMem').textContent = '--';
+    }
+  } catch(e){ console.warn(e); }
+}
+
+/* ── Charts ── */
+async function loadCharts() {
+  try {
+    const s = await fetch('/api/charts/severity').then(r=>r.json());
+    sevChart.data.datasets[0].data = [s.High||0, s.Medium||0, s.Low||0];
+    sevChart.update('active');
+
+    const t = await fetch('/api/charts/timeline').then(r=>r.json());
+    timeChart.data.labels           = t.map(d=>d.date);
+    timeChart.data.datasets[0].data = t.map(d=>d.count);
+    timeChart.update('active');
+  } catch(e){ console.warn(e); }
+}
+
+/* ── Recent (dashboard) ── */
+async function loadRecent() {
+  try {
+    const rows = await fetch('/api/alerts?limit=10').then(r=>r.json());
+
+    const newestId = rows.reduce((mx, r) => Math.max(mx, Number(r.id || 0)), 0);
+    if (latestAlertId && newestId > latestAlertId) {
+      const highNew = rows.filter(r => Number(r.id || 0) > latestAlertId && r.severity === 'High').length;
+      if (highNew > 0) {
+        toast(`${highNew} new high-severity alert(s) detected`, 'warning', 'fa-bell');
+      }
+    }
+    if (newestId > latestAlertId) latestAlertId = newestId;
+
+    document.getElementById('recentBadge').textContent = rows.length+' alerts';
+    const tb = document.getElementById('recentBody');
+    if (!rows.length) { tb.innerHTML=`<tr><td colspan="6"><div class="empty"><i class="fa fa-magnifying-glass"></i>No alerts — click INGEST LOGS</div></td></tr>`; return; }
+    tb.innerHTML = rows.map((a,i)=>`
+      <tr class="${a.severity==='High'?'row-high':''} flash">
+        <td class="col-n">${i+1}</td>
+        <td class="col-ts"><b>${a.timestamp.split(' ')[1]||''}</b> <span>${a.timestamp.split(' ')[0]||''}</span></td>
+        <td><span class="rule-pill"><i class="fa fa-bolt" style="font-size:9px"></i>${esc(a.rule_name)}</span></td>
+        <td class="col-user"><i class="fa fa-user" style="font-size:9px;margin-right:4px"></i>${esc(a.user)}</td>
+        <td class="col-ip"><i class="fa fa-network-wired" style="font-size:9px;margin-right:4px"></i>${esc(a.ip_address)}</td>
+        <td><span class="sev sev-${a.severity}">${a.severity}</span></td>
+      </tr>`).join('');
+  } catch(e){ console.warn(e); }
+}
+
+/* ── Full alerts ── */
+async function loadAlerts(flash=false) {
+  const st = document.getElementById('filterStart')?.value;
+  const en = document.getElementById('filterEnd')?.value;
+  const p  = new URLSearchParams();
+  if (currentSev) p.set('severity',   currentSev);
+  if (st)         p.set('start_time', st.replace('T',' ')+':00');
+  if (en)         p.set('end_time',   en.replace('T',' ')+':00');
+  try {
+    const rows = await fetch('/api/alerts?'+p).then(r=>r.json());
+    document.getElementById('alertBadge').textContent = rows.length+' alerts';
+    const tb = document.getElementById('alertBody');
+    if (!rows.length) { tb.innerHTML=`<tr><td colspan="7"><div class="empty"><i class="fa fa-circle-check" style="color:var(--green)"></i>No alerts match these filters</div></td></tr>`; return; }
+    tb.innerHTML = rows.map((a,i)=>`
+      <tr class="${a.severity==='High'?'row-high':''} ${flash?'flash':''}">
+        <td class="col-n">${i+1}</td>
+        <td class="col-ts"><b>${a.timestamp.split(' ')[1]||''}</b> <span>${a.timestamp.split(' ')[0]||''}</span></td>
+        <td><span class="rule-pill"><i class="fa fa-bolt" style="font-size:9px"></i>${esc(a.rule_name)}</span></td>
+        <td class="col-desc">${esc(a.description)}</td>
+        <td class="col-user"><i class="fa fa-user" style="font-size:9px;margin-right:4px"></i>${esc(a.user)}</td>
+        <td class="col-ip"><i class="fa fa-network-wired" style="font-size:9px;margin-right:4px"></i>${esc(a.ip_address)}</td>
+        <td><span class="sev sev-${a.severity}">${a.severity}</span></td>
+      </tr>`).join('');
+  } catch(e){ console.warn(e); }
+}
+
+/* ── Sev filter ── */
+function setSev(val, el) {
+  currentSev = val;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('on'));
+  el.classList.add('on');
+  loadAlerts(false);
+}
+function clearFilters() {
+  currentSev = '';
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('on'));
+  document.querySelector('.p-all').classList.add('on');
+  ['filterStart','filterEnd'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  loadAlerts(false);
+}
+
+/* ── Log viewer ── */
+async function loadLogViewer() {
+  try {
+    const rows = await fetch('/api/alerts?limit=200').then(r=>r.json());
+    const term = document.getElementById('terminal');
+    if (!rows.length) { term.innerHTML='<span style="color:var(--text-3)">No data. Click INGEST LOGS first.</span>'; return; }
+    term.innerHTML = rows.map(a => {
+      const sc = a.severity==='High'?'t-high': a.severity==='Medium'?'t-med':'t-low';
+      const rc = a.rule_name.includes('SUCCESS')?'t-ok': a.rule_name.includes('SUDO')?'t-sudo':'t-rule';
+      return `<div class="t-line"><span class="t-ts">[${esc(a.timestamp)}]</span> <span class="${rc}">[${esc(a.rule_name)}]</span> user=<span class="t-user">${esc(a.user)}</span> ip=<span class="t-ip">${esc(a.ip_address)}</span> sev=<span class="${sc}">${esc(a.severity)}</span></div>`;
+    }).join('');
+    term.scrollTop = term.scrollHeight;
+  } catch(e){ console.warn(e); }
+}
+
+/* ── Security center ── */
+function getStoredToken() {
+  return localStorage.getItem('pulsesiem_token') || '';
+}
+
+function setStoredToken(token) {
+  localStorage.setItem('pulsesiem_token', token);
+  updateSecurityPanel();
+}
+
+function clearToken() {
+  localStorage.removeItem('pulsesiem_token');
+  updateSecurityPanel();
+  toast('Stored token cleared', 'warning', 'fa-trash');
+}
+
+async function copyToken() {
+  const token = getStoredToken();
+  if (!token) {
+    toast('No token available to copy', 'warning', 'fa-triangle-exclamation');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(token);
+    toast('Token copied to clipboard', 'success', 'fa-copy');
+  } catch (e) {
+    toast('Clipboard copy failed', 'error', 'fa-circle-xmark');
+  }
+}
+
+function authHeaders() {
+  const token = getStoredToken();
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
+function updateSecurityPanel() {
+  const token = getStoredToken();
+  const tokenBox = document.getElementById('tokenBox');
+  const modePill = document.getElementById('authModePill');
+  const enabledState = document.getElementById('authEnabledState');
+  const sessionUser = document.getElementById('sessionUserState');
+  const apiAccess = document.getElementById('apiAccessState');
+
+  if (tokenBox) tokenBox.textContent = token ? `${token.slice(0, 24)}...${token.slice(-12)}` : 'No token stored yet.';
+  if (sessionUser) sessionUser.textContent = token ? 'Token cached locally' : 'None';
+  if (apiAccess) apiAccess.textContent = token ? 'Ready' : 'Needs login';
+  if (enabledState) enabledState.textContent = 'Detecting…';
+  if (modePill) {
+    modePill.textContent = token ? 'TOKEN READY' : 'NO TOKEN';
+    modePill.className = `status-pill ${token ? 'ok' : 'warn'}`;
+  }
+
+  fetch('/api/config', { headers: authHeaders() })
+    .then(async (r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      if (enabledState) enabledState.textContent = d.auth_enabled ? 'Enabled' : 'Disabled';
+      if (apiAccess) apiAccess.textContent = d.auth_enabled ? (token ? 'Authenticated' : 'Login required') : 'Open access';
+      if (document.getElementById('securityOutput')) {
+        document.getElementById('securityOutput').textContent = JSON.stringify({
+          environment: d.environment,
+          auth_enabled: d.auth_enabled,
+          api_key_enabled: d.api_key_enabled,
+          database_path: d.database_path,
+          log_sources: d.log_sources,
+          monitor: d.monitor,
+        }, null, 2);
+      }
+    })
+    .catch(() => {
+      if (enabledState) enabledState.textContent = 'Enabled';
+      if (apiAccess) apiAccess.textContent = token ? 'Token present' : 'Login required';
+    });
+}
+
+async function loginUser() {
+  const username = document.getElementById('loginUser').value || 'admin';
+  const password = document.getElementById('loginPass').value || '';
+  const output = document.getElementById('securityOutput');
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      const msg = d.error || 'Login failed';
+      if (output) output.textContent = msg;
+      toast(msg, 'error', 'fa-circle-xmark');
+      return;
+    }
+    if (d.token) {
+      setStoredToken(d.token);
+      if (output) output.textContent = `Login successful for ${username}\nToken stored locally.`;
+      toast('Login successful', 'success', 'fa-circle-check');
+    }
+  } catch (e) {
+    if (output) output.textContent = 'Network error during login';
+    toast('Network error during login', 'error', 'fa-wifi');
+  }
+}
+
+async function checkHealth() {
+  const output = document.getElementById('securityOutput');
+  try {
+    const d = await fetch('/api/health').then(r => r.json());
+    document.getElementById('healthState').textContent = d.status || 'unknown';
+    if (output) output.textContent = JSON.stringify(d, null, 2);
+    toast('Health report loaded', 'success', 'fa-heart-pulse');
+  } catch (e) {
+    if (output) output.textContent = 'Health check failed';
+    toast('Health check failed', 'error', 'fa-triangle-exclamation');
+  }
+}
+
+async function loadConfigInfo() {
+  const output = document.getElementById('securityOutput');
+  try {
+    const r = await fetch('/api/config', { headers: authHeaders() });
+    const d = await r.json();
+    if (!r.ok) {
+      const msg = d.error || `Config request failed (${r.status})`;
+      if (output) output.textContent = msg;
+      document.getElementById('configState').textContent = 'Denied';
+      toast(msg, 'warning', 'fa-gears');
+      return;
+    }
+    document.getElementById('configState').textContent = d.environment || 'loaded';
+    if (output) output.textContent = JSON.stringify(d, null, 2);
+    toast('Config loaded', 'success', 'fa-gears');
+  } catch (e) {
+    if (output) output.textContent = 'Config request failed';
+    toast('Config request failed', 'error', 'fa-circle-xmark');
+  }
+}
+
+async function createBackupNow() {
+  const output = document.getElementById('securityOutput');
+  try {
+    const r = await fetch('/api/backup/create', { method: 'POST', headers: authHeaders() });
+    const d = await r.json();
+    if (!r.ok) {
+      const msg = d.error || `Backup failed (${r.status})`;
+      if (output) output.textContent = msg;
+      document.getElementById('backupState').textContent = 'Failed';
+      toast(msg, 'error', 'fa-database');
+      return;
+    }
+    document.getElementById('backupState').textContent = 'Created';
+    if (output) output.textContent = JSON.stringify(d, null, 2);
+    toast('Backup created', 'success', 'fa-database');
+  } catch (e) {
+    if (output) output.textContent = 'Backup request failed';
+    toast('Backup request failed', 'error', 'fa-database');
+  }
+}
+
+/* ── Ingest ── */
+async function ingestLogs() {
+  document.getElementById('loader').classList.add('on');
+  try {
+    const r = await fetch('/api/ingest',{method:'POST'});
+    const d = await r.json();
+    if (r.ok) {
+      toast(`Ingested ${d.logs_parsed} logs — ${d.alerts_found} alerts generated`, 'success', 'fa-circle-check');
+      document.getElementById('lastIngest').textContent = new Date().toLocaleTimeString();
+      await refreshAll(true);
+    } else {
+      toast('Error: '+d.error, 'error', 'fa-circle-xmark');
+    }
+  } catch(e) { toast('Network error — is Flask running?','error','fa-wifi'); }
+  finally    { document.getElementById('loader').classList.remove('on'); }
+}
+
+/* ── Refresh all ── */
+async function refreshAll(flash=false) {
+  await Promise.all([loadStats(), loadCharts(), loadRecent(), loadEvaluation()]);
+  if (document.getElementById('view-alerts').classList.contains('active')) loadAlerts(flash);
+  if (document.getElementById('view-logs').classList.contains('active'))   loadLogViewer();
+}
+
+/* ── Auto-refresh ── */
+document.getElementById('autoRefresh').addEventListener('change', function() {
+  if (this.checked) { startRefresh(); toast('Auto-refresh on (5s)','success','fa-rotate'); }
+  else { clearInterval(refreshTimer); document.getElementById('hRefresh').textContent='Off'; toast('Auto-refresh paused','warning','fa-pause'); }
+});
+function startRefresh() {
+  clearInterval(refreshTimer);
+  let cd = 5;
+  document.getElementById('hRefresh').textContent = cd+'s';
+  refreshTimer = setInterval(()=>{
+    cd--; document.getElementById('hRefresh').textContent=cd+'s';
+    if (cd<=0) { cd=5; refreshAll(false); }
+  }, 1000);
+}
+
+/* ── Counter animation ── */
+function counter(id, target) {
+  const el=document.getElementById(id), cur=parseInt(el.textContent)||0;
+  if (cur===target) return;
+  const dur=700, t0=performance.now();
+  (function tick(now){
+    const p=Math.min((now-t0)/dur,1), e=1-Math.pow(1-p,3);
+    el.textContent=Math.round(cur+(target-cur)*e);
+    if(p<1) requestAnimationFrame(tick);
+  })(t0);
+}
+
+/* ── Toast ── */
+function toast(msg, type='', icon='fa-circle-info') {
+  const dock=document.getElementById('toastDock');
+  const el=document.createElement('div');
+  el.className='toast '+(type||'');
+  el.innerHTML=`<i class="fa ${icon} ${type||'info'}"></i> ${msg}`;
+  dock.appendChild(el);
+  setTimeout(()=>{ el.style.animation='toastOut 0.3s ease forwards'; setTimeout(()=>el.remove(),300); }, 4500);
+}
+
+/* ── Escape HTML ── */
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* ── Boot ── */
+document.addEventListener('DOMContentLoaded', ()=>{
+  initCharts();
+  refreshAll(false);
+  startRefresh();
+  updateSecurityPanel();
+  if (initialView && initialView !== 'dashboard') {
+    const nav = document.querySelector(`[data-view="${initialView}"]`);
+    if (nav) switchView(initialView, nav);
+  }
+});
+</script>
+</body>
+</html>
